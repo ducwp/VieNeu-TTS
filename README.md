@@ -2,6 +2,7 @@
 
 [![Awesome](https://img.shields.io/badge/Awesome-NLP-green?logo=github)](https://github.com/keon/awesome-nlp)
 [![Discord](https://img.shields.io/badge/Discord-Join%20Us-5865F2?logo=discord&logoColor=white)](https://discord.gg/yJt8kzjzWZ)
+[![Sponsor](https://img.shields.io/github/sponsors/pnnbao97?label=Sponsor&logo=githubsponsors&color=EA4AAA)](https://github.com/sponsors/pnnbao97)
 
 [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/drive/1b9PO-lcGZX9pEkEwQmu8MfhSnjxKrALW?usp=sharing)
 [![Hugging Face VieNeu-TTS-v3-Turbo](https://img.shields.io/badge/%F0%9F%A4%97%20Hugging%20Face-v3--Turbo-red)](https://huggingface.co/pnnbao-ump/VieNeu-TTS-v3-Turbo)
@@ -18,6 +19,8 @@
 > VieNeu-TTS v4 delivers **near-original voice cloning fidelity**, allowing a short reference clip to be reproduced with very high speaker similarity.
 >
 > Due to the strength of its voice-cloning capabilities and the potential for misuse, **v4 is proprietary and will not be open-sourced**. It is available exclusively through the **[VieNeu API](https://docs.vieneu.io) / [vieneu.io](https://www.vieneu.io)**.
+>
+> **Try it right now, no account needed:** `POST https://api.vieneu.io/api/v1/free/audio/speech` returns an mp3 — see [Try v4 now](#try-v4).
 >
 > **Using v4 from code or an AI agent:** API docs at **[docs.vieneu.io](https://docs.vieneu.io)** — base URL `https://api.vieneu.io/api/v1`, OpenAI-compatible `POST /v1/audio/speech`. Machine-readable: [llms.txt](https://docs.vieneu.io/llms.txt), [OpenAPI spec](https://docs.vieneu.io/openapi.json). No code: the hosted MCP server `https://api.vieneu.io/mcp` works in Claude, ChatGPT and Cursor ([guide](https://docs.vieneu.io/docs/integrations/mcp)).
 >
@@ -276,6 +279,35 @@ Inline tags are supported anywhere in the text: `[cười]` (chuckle), `[thở d
 audio = vieneu.infer("Nghe hay quá đi [cười]. Để mình nói tiếp [hắng giọng].", voice="Hải Đăng")
 ```
 
+### Custom readings (`text_overrides`)
+
+Some abbreviations depend on the domain: `BTC` is "ban tổ chức" in an official letter but "bitcoin" in a market report, and `đ/c` before a name is "đồng chí". Pass `text_overrides` to choose how a token is read:
+
+```python
+audio = vieneu.infer(
+    "đ/c Nguyễn Văn A cho biết BTC giảm 15 bps.",
+    voice="Hải Đăng",
+    text_overrides={"đ/c": "đồng chí", "BTC": "bitcoin", "bps": "điểm cơ bản"},
+)
+```
+
+Keys are case-sensitive and match whole tokens only, so `BTC` does not touch `btc` or `TT-BTC`. It works with `infer`, `infer_stream` and `infer_batch` on v3 Turbo and v3 Nano, and is passed to [sea-g2p](https://github.com/pnnbao97/sea-g2p)'s `overrides`. To change how a *word* is pronounced instead, use `phoneme_dict` (IPA).
+
+### Math formulas (`math_mode`)
+
+Pass `math_mode=True` to read formulas in Vietnamese. Only spans marked with `$…$`, `$$…$$`, `\(…\)`, `\[…\]` or `<math>…</math>` are read as math; the rest of the text is normalized as usual.
+
+```python
+audio = vieneu.infer(
+    r"Nghiệm của phương trình là $x = \frac{-b}{2a}$.",
+    voice="Hải Đăng",
+    math_mode=True,
+)
+# → "… là ích bằng phân số, tử là âm bê, mẫu là hai a, hết phân số."
+```
+
+`math_mode` is off by default. Fractions, roots, powers, subscripts, intervals, sets, sums and integrals are supported. An unsupported command raises `sea_g2p.MathTextError` before any audio is produced. See [docs/math.md](docs/math.md) for the full list.
+
 ### Voice cloning
 
 Clone any voice from a short reference clip. The clip is cleaned up automatically
@@ -290,6 +322,10 @@ audio = vieneu.infer(
 )
 vieneu.save(audio, "cloned.wav")
 ```
+
+For v3 Turbo, pass a `content_guard` to `infer` or `infer_batch` to check each
+completed chunk before joining and watermarking. See the [Whisper recipe](docs/content_guard.md)
+for an example that trims extra speech after a quiet gap.
 
 ### Save & reuse a cloned voice
 
@@ -592,6 +628,47 @@ The merged model speaks that one voice from its packed speaker embedding (no ref
   howpublished = {\url{https://huggingface.co/pnnbao-ump/VieNeu-TTS}}
 }
 ```
+
+---
+
+## 💖 10. Sponsors <a name="sponsors"></a>
+
+VieNeu-TTS is free and open source. Sponsorships pay for the GPU time to train new versions, and for maintaining the code and docs.
+Sponsor through **[GitHub Sponsors](https://github.com/sponsors/pnnbao97)**: pick a tier, monthly or one-time.
+
+### Gold
+<!-- Gold logos -->
+*Open, [become the first Gold sponsor](https://github.com/sponsors/pnnbao97).*
+
+### Bronze
+<!-- Bronze logos -->
+*Open, [become the first Bronze sponsor](https://github.com/sponsors/pnnbao97).*
+
+---
+
+## ☁️ Hosted v4 API: try it without installing <a name="try-v4"></a>
+
+Need Vietnamese audio right away? The hosted v4 API reads short texts with **no account and no API key**:
+
+```bash
+curl https://api.vieneu.io/api/v1/free/audio/speech \
+  -H "Content-Type: application/json" \
+  --fail-with-body --output speech.mp3 --data-binary @- <<'JSON'
+{ "input": "Xin chào, đây là VieNeu.", "voice": "duyen-ha-my" }
+JSON
+```
+
+There is a small daily free quota; your text is sent to VieNeu's servers. Voices, limits and what to do when the quota runs out: [Free API, no account needed](https://docs.vieneu.io/docs/cloud-api/free-no-account).
+
+**Hosted v4 or local v3 Turbo?**
+
+| | v4 (hosted API) | v3 Turbo (this repository) |
+|---|---|---|
+| Choose it for | a quick result, no setup, the closest voice cloning (cloned in the web Studio) | offline use, private text, no usage limits, fine-tuning |
+| Setup | none | Python package and a model download |
+| Your text | is sent to VieNeu's servers | stays on your machine |
+| Cost | free quota, then [paid plans](https://www.vieneu.io/#/billing) | free, on your hardware |
+| License | proprietary | open source |
 
 ---
 

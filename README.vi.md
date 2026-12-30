@@ -2,6 +2,7 @@
 
 [![Awesome](https://img.shields.io/badge/Awesome-NLP-green?logo=github)](https://github.com/keon/awesome-nlp)
 [![Discord](https://img.shields.io/badge/Discord-Join%20Us-5865F2?logo=discord&logoColor=white)](https://discord.gg/yJt8kzjzWZ)
+[![Sponsor](https://img.shields.io/github/sponsors/pnnbao97?label=Sponsor&logo=githubsponsors&color=EA4AAA)](https://github.com/sponsors/pnnbao97)
 
 [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/drive/1b9PO-lcGZX9pEkEwQmu8MfhSnjxKrALW?usp=sharing)
 [![Hugging Face VieNeu-TTS-v3-Turbo](https://img.shields.io/badge/%F0%9F%A4%97%20Hugging%20Face-v3--Turbo-red)](https://huggingface.co/pnnbao-ump/VieNeu-TTS-v3-Turbo)
@@ -18,6 +19,8 @@
 > VieNeu-TTS v4 clone giọng với độ trung thực **gần như bản gốc**: chỉ cần một clip ngắn là tái tạo được giọng với độ giống rất cao.
 >
 > Vì khả năng clone quá mạnh và nguy cơ bị lạm dụng, **v4 là bản độc quyền, không mã nguồn mở**. v4 chỉ có qua **[VieNeu API](https://docs.vieneu.io/vi/) / [vieneu.io](https://www.vieneu.io)**.
+>
+> **Thử ngay, không cần tài khoản:** `POST https://api.vieneu.io/api/v1/free/audio/speech` trả về tệp mp3, xem [Thử v4 ngay](#try-v4).
 >
 > **Dùng v4 trong code hoặc qua trợ lý AI:** tài liệu API ở **[docs.vieneu.io](https://docs.vieneu.io/vi/)** — base URL `https://api.vieneu.io/api/v1`, `POST /v1/audio/speech` tương thích OpenAI. Bản cho máy đọc: [llms.txt](https://docs.vieneu.io/llms.txt), [OpenAPI](https://docs.vieneu.io/openapi.json). Không cần code: máy chủ MCP `https://api.vieneu.io/mcp` dùng được trong Claude, ChatGPT, Cursor ([hướng dẫn](https://docs.vieneu.io/vi/docs/integrations/mcp)).
 >
@@ -281,6 +284,35 @@ audio = vieneu.infer("Nghe hay quá đi [cười]. Để mình nói tiếp [hắ
 
 > [!TIP]
 > Temperature ~0.8 ổn định nhất.
+
+### Tự chọn cách đọc (`text_overrides`)
+
+Một số chữ viết tắt đọc khác nhau tuỳ lĩnh vực: `BTC` là "ban tổ chức" trong công văn nhưng là "bitcoin" trong bản tin thị trường, còn `đ/c` đứng trước tên người là "đồng chí". Truyền `text_overrides` để chọn cách đọc:
+
+```python
+audio = vieneu.infer(
+    "đ/c Nguyễn Văn A cho biết BTC giảm 15 bps.",
+    voice="Hải Đăng",
+    text_overrides={"đ/c": "đồng chí", "BTC": "bitcoin", "bps": "điểm cơ bản"},
+)
+```
+
+Khoá phân biệt hoa thường và chỉ khớp nguyên token, nên `BTC` không ảnh hưởng `btc` hay `TT-BTC`. Dùng được với `infer`, `infer_stream` và `infer_batch` trên v3 Turbo và v3 Nano, và được chuyển cho `overrides` của [sea-g2p](https://github.com/pnnbao97/sea-g2p). Muốn sửa cách *phát âm* một từ thì dùng `phoneme_dict` (IPA).
+
+### Đọc công thức toán (`math_mode`)
+
+Truyền `math_mode=True` để đọc công thức bằng tiếng Việt. Chỉ phần được đánh dấu bằng `$…$`, `$$…$$`, `\(…\)`, `\[…\]` hoặc `<math>…</math>` mới được đọc như toán; phần còn lại vẫn chuẩn hoá như bình thường.
+
+```python
+audio = vieneu.infer(
+    r"Nghiệm của phương trình là $x = \frac{-b}{2a}$.",
+    voice="Hải Đăng",
+    math_mode=True,
+)
+# → "… là ích bằng phân số, tử là âm bê, mẫu là hai a, hết phân số."
+```
+
+`math_mode` mặc định tắt. Hỗ trợ phân số, căn, luỹ thừa, chỉ số dưới, khoảng, tập hợp, tổng và tích phân. Lệnh không hỗ trợ sẽ báo `sea_g2p.MathTextError` trước khi tạo audio. Xem danh sách đầy đủ ở [docs/math.md](docs/math.md).
 
 ### 🦜 Clone giọng nói Zero-shot (SDK) <a name="cloning"></a>
 Clone bất kỳ giọng nào từ một clip ngắn. Clip mẫu được **tự khử nhiễu nền** và **cắt còn ≤ 8 giây** trước khi clone — cứ để `denoise=True` trừ khi clip đã sạch.
@@ -598,6 +630,32 @@ Model merge đọc bằng đúng giọng đó từ speaker embedding đã đóng
   howpublished = {\url{https://huggingface.co/pnnbao-ump/VieNeu-TTS}}
 }
 ```
+
+---
+
+## ☁️ API v4: thử ngay không cần cài <a name="try-v4"></a>
+
+Cần audio tiếng Việt ngay? API v4 đọc văn bản ngắn mà **không cần tài khoản, không cần API key**:
+
+```bash
+curl https://api.vieneu.io/api/v1/free/audio/speech \
+  -H "Content-Type: application/json" \
+  --fail-with-body --output speech.mp3 --data-binary @- <<'JSON'
+{ "input": "Xin chào, đây là VieNeu.", "voice": "duyen-ha-my" }
+JSON
+```
+
+Có hạn mức miễn phí nhỏ mỗi ngày; văn bản được gửi lên máy chủ của VieNeu. Danh sách giọng, hạn mức và cách làm khi hết lượt: [API miễn phí, không cần tài khoản](https://docs.vieneu.io/docs/cloud-api/free-no-account).
+
+**Chọn v4 qua API hay v3 Turbo chạy trên máy?**
+
+| | v4 (API) | v3 Turbo (repo này) |
+|---|---|---|
+| Hợp khi | cần kết quả nhanh, không muốn cài, cần clone giọng giống nhất (clone trong Studio web) | chạy offline, văn bản riêng tư, không giới hạn lượt, fine-tune |
+| Cài đặt | không cần | gói Python và tải model về |
+| Văn bản của bạn | gửi tới máy chủ VieNeu | ở lại trên máy bạn |
+| Chi phí | có phần miễn phí, sau đó theo [gói trả phí](https://www.vieneu.io/#/billing) | miễn phí, chạy trên phần cứng của bạn |
+| Giấy phép | độc quyền | mã nguồn mở |
 
 ---
 
